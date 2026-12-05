@@ -3,321 +3,148 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>JSON Explorer</title>
+<title>Hospital Locations</title>
 <style>
   :root {
-    --bg:#f6f7f9; --surface:#ffffff; --text:#1c2430; --muted:#667085; --line:#dfe3e8;
-    --accent:#1f6feb; --key:#0b5cad; --str:#1a7f4b; --num:#b4540a; --bool:#8250df; --mark:#ffe58a;
+    --bg:#f2f5f7; --surface:#ffffff; --text:#14232e; --muted:#5d6f7c; --line:#dbe3e8;
+    --accent:#0a6e8a; --chip:#e1f0f5; --chip-text:#075a73; --mark:#ffe58a; --note:#9a5b00;
     color-scheme: light;
   }
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) {
-      --bg:#0f141a; --surface:#171d25; --text:#e6e9ee; --muted:#8b96a5; --line:#2a323d;
-      --accent:#58a6ff; --key:#79b8ff; --str:#7ee2a8; --num:#f0a868; --bool:#c4a2ff; --mark:#6b5a00;
+      --bg:#0e1519; --surface:#162127; --text:#e5edf1; --muted:#8fa2ae; --line:#26343d;
+      --accent:#5cc3df; --chip:#1b3640; --chip-text:#8fdcf1; --mark:#6b5a00; --note:#f0b35c;
       color-scheme: dark;
     }
   }
-  * { box-sizing: border-box; }
-  html { scroll-padding-top: env(safe-area-inset-top, 0px); }
+  * { box-sizing:border-box; }
+  html { scroll-padding-top: env(safe-area-inset-top,0px); }
   body {
     margin:0; background:var(--bg); color:var(--text);
-    font:15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font:16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     padding: env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);
   }
-  main { max-width: 960px; margin: 0 auto; padding: 20px 16px 48px; }
-  h1 { font-size: 1.4rem; margin: 0 0 4px; }
-  .sub { color: var(--muted); margin: 0 0 20px; }
-  .row { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px; }
-  input[type=text] {
-    flex:1 1 240px; min-width:0; padding:11px 12px; font-size:16px; /* 16px stops iOS zoom */
-    border:1px solid var(--line); border-radius:8px; background:var(--surface); color:var(--text);
+  header { position:sticky; top:0; z-index:5; background:var(--bg); padding:14px 16px 10px; border-bottom:1px solid var(--line); }
+  .bar { max-width:1100px; margin:0 auto; }
+  h1 { font-size:1.25rem; margin:0 0 10px; }
+  .searchrow { display:flex; gap:8px; }
+  input[type=search] {
+    flex:1; min-width:0; padding:12px 14px; font-size:16px; border:1px solid var(--line); border-radius:10px;
+    background:var(--surface); color:var(--text); -webkit-appearance:none; appearance:none;
   }
-  button {
-    padding:11px 16px; font-size:15px; border:1px solid var(--line); border-radius:8px;
-    background:var(--surface); color:var(--text); cursor:pointer;
-  }
-  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
-  button:focus-visible, input:focus-visible, summary:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
-  #status { min-height:1.4em; color:var(--muted); margin:4px 0 12px; }
-  #status.error { color:#d92d20; }
-  .tabs { display:flex; gap:4px; border-bottom:1px solid var(--line); margin-bottom:12px; }
-  .tabs button { border:none; border-bottom:2px solid transparent; border-radius:0; background:none; color:var(--muted); }
-  .tabs button[aria-selected=true] { color:var(--text); border-bottom-color:var(--accent); }
-  .panel { background:var(--surface); border:1px solid var(--line); border-radius:8px; padding:12px; }
-  .scroll { overflow-x:auto; }
-  .summary { display:flex; gap:16px; flex-wrap:wrap; margin-bottom:12px; color:var(--muted); font-size:14px; }
-  .summary b { color:var(--text); }
-  /* tree */
-  .tree, .tree ul { list-style:none; margin:0; padding-left:18px; font:13.5px/1.6 ui-monospace, Menlo, Consolas, monospace; }
-  .tree { padding-left:0; }
-  .tree summary { cursor:pointer; }
-  .k { color:var(--key); } .s { color:var(--str); } .n { color:var(--num); } .b { color:var(--bool); } .t { color:var(--muted); }
-  .more { color:var(--accent); cursor:pointer; background:none; border:none; padding:2px 0; font:inherit; }
-  /* results */
-  .hit { padding:10px 0; border-bottom:1px solid var(--line); }
-  .hit:last-child { border-bottom:none; }
-  .path { font:12.5px ui-monospace, Menlo, Consolas, monospace; color:var(--muted); word-break:break-all; }
-  .val { margin-top:2px; word-break:break-word; }
-  mark { background:var(--mark); color:inherit; border-radius:2px; padding:0 1px; }
-  pre { margin:0; font:12.5px/1.5 ui-monospace, Menlo, Consolas, monospace; white-space:pre-wrap; word-break:break-word; }
-  table { border-collapse:collapse; width:100%; font-size:14px; }
-  th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
-  th { position:sticky; top:0; background:var(--surface); color:var(--muted); font-weight:600; white-space:nowrap; }
-  td a { color:var(--accent); }
-  [hidden] { display:none !important; }
+  input:focus-visible, button:focus-visible, a:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  button { padding:0 14px; font-size:15px; border:1px solid var(--line); border-radius:10px; background:var(--surface); color:var(--text); cursor:pointer; }
+  #count { margin:8px 0 0; color:var(--muted); font-size:14px; min-height:1.3em; }
+  main { max-width:1100px; margin:0 auto; padding:14px 16px 40px; }
+  #list { display:grid; grid-template-columns:repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap:12px; align-items:start; }
+  .card { background:var(--surface); border:1px solid var(--line); border-radius:12px; overflow:hidden; }
+  .card h2 { font-size:1.02rem; margin:0; padding:12px 14px; display:flex; gap:8px; align-items:flex-start; justify-content:space-between; border-bottom:1px solid var(--line); }
+  .code { flex:none; background:var(--chip); color:var(--chip-text); font:600 12.5px/1 ui-monospace, Menlo, Consolas, monospace; padding:6px 8px; border-radius:6px; }
+  .dept { padding:10px 14px; border-bottom:1px solid var(--line); }
+  .dept:last-child { border-bottom:none; }
+  .dname { font-weight:600; }
+  .star { color:var(--note); margin-left:4px; }
+  .w3w { display:inline-block; margin-top:2px; font:14px ui-monospace, Menlo, Consolas, monospace; color:var(--accent); text-decoration:none; word-break:break-all; padding:4px 0; }
+  .w3w:hover { text-decoration:underline; }
+  .note { color:var(--note); font-size:14px; }
+  mark { background:var(--mark); color:inherit; border-radius:3px; padding:0 1px; }
+  .msg { text-align:center; color:var(--muted); padding:48px 16px; }
+  .msg.error { color:#d92d20; }
 </style>
 </head>
 <body>
+<header>
+  <div class="bar">
+    <h1>Hospital Locations</h1>
+    <div class="searchrow">
+      <input type="search" id="q" placeholder="Search hospital name or code" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Search hospital name or code">
+      <button id="refresh" title="Reload latest data">Refresh</button>
+    </div>
+    <p id="count" role="status"></p>
+  </div>
+</header>
 <main>
-  <h1>MCCN Hospitals List</h1>
-  <p class="sub">Load a JSON file from GitHub, browse its structure, and search by keyword.</p>
-
-  <div class="row">
-    <input type="text" id="url" value="https://raw.githubusercontent.com/vr2zin/mccnMaterials/refs/heads/main/MCCTS_Hospitals.json" placeholder="Paste a GitHub file link (github.com/.../blob/... or raw.githubusercontent.com/...)" autocomplete="off" autocapitalize="off" spellcheck="false">
-    <button class="primary" id="load">Load</button>
-    <button id="sample">Try sample</button>
-  </div>
-  <div id="status" role="status"></div>
-
-  <div id="app" hidden>
-    <div class="row">
-      <input type="text" id="q" placeholder="Search keys and values (e.g. london active)" autocomplete="off">
-      <button id="clear">Clear</button>
-    </div>
-
-    <div class="tabs" role="tablist">
-      <button role="tab" id="tab-table" aria-selected="true">Table</button>
-      <button role="tab" id="tab-structure" aria-selected="false">Structure</button>
-      <button role="tab" id="tab-results" aria-selected="false">Search results</button>
-      <button role="tab" id="tab-raw" aria-selected="false">Raw</button>
-    </div>
-
-    <section class="panel" id="p-table"></section>
-    <section class="panel" id="p-structure" hidden>
-      <div class="summary" id="summary"></div>
-      <div class="scroll"><ul class="tree" id="tree"></ul></div>
-    </section>
-    <section class="panel" id="p-results" hidden></section>
-    <section class="panel scroll" id="p-raw" hidden><pre id="raw"></pre></section>
-  </div>
+  <div id="list"></div>
 </main>
 
 <script>
-/* ---------- Data layer (keep separate from UI: reusable if you move to a framework) ---------- */
-const MAX_RESULTS = 300, PAGE = 100;
+/* The data file. Update the JSON on GitHub and the page picks it up on the next load or Refresh. */
+const DATA_URL = "https://raw.githubusercontent.com/vr2zin/mccnMaterials/refs/heads/main/MCCTS_Hospitals.json";
 
-function toRawUrl(input) {
-  const u = input.trim();
-  // https://github.com/user/repo/blob/branch/path/file.json -> raw.githubusercontent.com
-  const m = u.match(/^https?:\/\/github\.com\/([^/]+)\/([^/]+)\/blob\/(.+)$/);
-  return m ? `https://raw.githubusercontent.com/${m[1]}/${m[2]}/${m[3]}` : u;
-}
-
-async function fetchJson(url) {
-  const res = await fetch(toRawUrl(url), { cache: "no-store" });
-  if (!res.ok) throw new Error(`GitHub returned ${res.status}. Check the link, and that the repository is public.`);
-  return res.json();
-}
-
-const typeOf = v => v === null ? "null" : Array.isArray(v) ? "array" : typeof v;
-
-function stats(data) {
-  let keys = 0, leaves = 0, depth = 0;
-  (function walk(v, d) {
-    depth = Math.max(depth, d);
-    if (v && typeof v === "object") {
-      for (const [k, c] of Object.entries(v)) { keys++; walk(c, d + 1); }
-    } else leaves++;
-  })(data, 0);
-  return { type: typeOf(data), keys, leaves, depth };
-}
-
-function flatten(data) {
-  const out = [];
-  (function walk(v, path) {
-    if (v && typeof v === "object") {
-      const isArr = Array.isArray(v);
-      for (const [k, c] of Object.entries(v)) {
-        const p = isArr ? `${path}[${k}]` : (path ? `${path}.${k}` : k);
-        if (c && typeof c === "object") walk(c, p);
-        else out.push({ path: p, key: isArr ? "" : k, value: c });
-      }
-    } else out.push({ path: path || "(root)", key: "", value: v });
-  })(data, "");
-  return out;
-}
-
-function search(flat, query) {
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-  if (!words.length) return [];
-  return flat.filter(r => {
-    const hay = `${r.path} ${String(r.value)}`.toLowerCase();
-    return words.every(w => hay.includes(w));
-  });
-}
-
-/* ---------- UI layer ---------- */
 const $ = id => document.getElementById(id);
-const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
-let DATA = null, FLAT = [];
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+let GROUPS = [];
 
-function setStatus(msg, isError = false) {
-  const el = $("status"); el.textContent = msg; el.className = isError ? "error" : "";
+/* Group rows by hospital so each hospital appears once, with its departments listed under it */
+function groupByHospital(rows) {
+  const map = new Map();
+  rows.forEach(r => {
+    const name = (r["Hospital"] || "").trim();
+    if (!name) return;
+    if (!map.has(name)) map.set(name, { name, code: "", depts: [] });
+    const g = map.get(name);
+    const code = (r["Hospital Code"] || "").trim();
+    if (code && !g.code) g.code = code;
+    g.depts.push({
+      dept: (r["Department"] || "").trim(),
+      w3w: (r["W3W"] || "").trim(),
+      flag: (r["Notes1"] || "").trim(),
+      note: (r["Notes2"] || "").trim()
+    });
+  });
+  return [...map.values()].sort((a, b) => a.name.localeCompare(b.name, "en", { sensitivity: "base" }));
 }
 
 function highlight(text, words) {
   let html = esc(text);
   words.forEach(w => {
-    const re = new RegExp(w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/&/g, "&amp;"), "gi");
-    html = html.replace(re, m => `<mark>${m}</mark>`);
+    const safe = esc(w).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    html = html.replace(new RegExp(safe, "gi"), m => `<mark>${m}</mark>`);
   });
   return html;
 }
 
-function leafHtml(v) {
-  const t = typeOf(v);
-  if (t === "string") return `<span class="s">"${esc(v)}"</span>`;
-  if (t === "number") return `<span class="n">${v}</span>`;
-  if (t === "boolean" || t === "null") return `<span class="b">${v}</span>`;
-  return esc(v);
-}
+function render() {
+  const words = $("q").value.toLowerCase().split(/\s+/).filter(Boolean);
+  // Search looks at Hospital name and Hospital Code only
+  const shown = GROUPS.filter(g => words.every(w => `${g.name} ${g.code}`.toLowerCase().includes(w)));
+  const total = GROUPS.reduce((n, g) => n + g.depts.length, 0);
+  $("count").textContent = words.length
+    ? `${shown.length} of ${GROUPS.length} hospitals`
+    : `${GROUPS.length} hospitals · ${total} locations`;
 
-/* Lazy tree: children are only built when a node is opened, so large files stay fast */
-function buildNode(key, v) {
-  const li = document.createElement("li");
-  if (v && typeof v === "object") {
-    const isArr = Array.isArray(v), count = Object.keys(v).length;
-    const d = document.createElement("details");
-    const s = document.createElement("summary");
-    s.innerHTML = `<span class="k">${esc(key)}</span> <span class="t">${isArr ? `array [${count}]` : `object {${count}}`}</span>`;
-    d.appendChild(s);
-    d.addEventListener("toggle", () => {
-      if (d.open && !d.querySelector("ul")) d.appendChild(buildChildren(v));
-    });
-    li.appendChild(d);
-  } else {
-    li.innerHTML = `<span class="k">${esc(key)}</span>: ${leafHtml(v)}`;
-  }
-  return li;
-}
+  if (!shown.length) { $("list").innerHTML = `<div class="msg">No hospital matches “${esc($("q").value.trim())}”. Try part of the name or the code.</div>`; return; }
 
-function buildChildren(v) {
-  const ul = document.createElement("ul");
-  const entries = Object.entries(v);
-  const isArr = Array.isArray(v);
-  let shown = 0;
-  const addMore = () => {
-    const btn = ul.querySelector(".more-li"); if (btn) btn.remove();
-    entries.slice(shown, shown + PAGE).forEach(([k, c]) => ul.appendChild(buildNode(isArr ? `[${k}]` : k, c)));
-    shown += PAGE;
-    if (shown < entries.length) {
-      const li = document.createElement("li"); li.className = "more-li";
-      li.innerHTML = `<button class="more">Show more (${entries.length - shown} left)</button>`;
-      li.firstChild.onclick = addMore;
-      ul.appendChild(li);
-    }
-  };
-  addMore();
-  return ul;
-}
-
-function renderStructure() {
-  const st = stats(DATA);
-  $("summary").innerHTML =
-    `<span>Root: <b>${st.type}</b></span><span>Keys: <b>${st.keys}</b></span>` +
-    `<span>Values: <b>${st.leaves}</b></span><span>Max depth: <b>${st.depth}</b></span>`;
-  const tree = $("tree"); tree.innerHTML = "";
-  if (DATA && typeof DATA === "object") tree.appendChild(buildChildren(DATA));
-  else tree.innerHTML = `<li>${leafHtml(DATA)}</li>`;
-  $("raw").textContent = JSON.stringify(DATA, null, 2);
-}
-
-function renderResults() {
-  const q = $("q").value.trim(), panel = $("p-results");
-  if (!q) { panel.innerHTML = `<p class="t">Type a keyword above to search keys and values.</p>`; return; }
-  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
-  const hits = search(FLAT, q);
-  const shown = hits.slice(0, MAX_RESULTS);
-  panel.innerHTML =
-    `<div class="summary"><span><b>${hits.length}</b> match${hits.length === 1 ? "" : "es"}` +
-    (hits.length > MAX_RESULTS ? ` (showing first ${MAX_RESULTS})` : "") + `</span></div>` +
-    (shown.length ? shown.map(r =>
-      `<div class="hit"><div class="path">${highlight(r.path, words)}</div>` +
-      `<div class="val">${highlight(String(r.value), words)}</div></div>`).join("")
-      : `<p class="t">No matches. Try fewer or different keywords.</p>`);
-}
-
-function isRecords(d) {
-  return Array.isArray(d) && d.length > 0 && d.every(x => x && typeof x === "object" && !Array.isArray(x));
-}
-
-function renderTable() {
-  const panel = $("p-table"), q = $("q").value.trim();
-  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
-  const cols = [];
-  DATA.forEach(r => Object.keys(r).forEach(k => { if (!cols.includes(k)) cols.push(k); }));
-  const rows = DATA.filter(r => {
-    const hay = Object.values(r).map(v => typeof v === "object" ? JSON.stringify(v) : String(v)).join(" ").toLowerCase();
-    return words.every(w => hay.includes(w));
-  });
-  const cell = (k, v) => {
-    const t = v === null || v === undefined ? "" : typeof v === "object" ? JSON.stringify(v) : String(v);
-    const h = highlight(t, words);
-    if (k.toLowerCase() === "w3w" && /^[^.\s]+\.[^.\s]+\.[^.\s]+$/.test(t))
-      return `<a href="https://what3words.com/${encodeURIComponent(t.toLowerCase())}" target="_blank" rel="noopener">${h}</a>`;
-    return h;
-  };
-  panel.innerHTML = `<div class="summary"><span>Showing <b>${rows.length}</b> of <b>${DATA.length}</b> records</span></div>` +
-    (rows.length ? `<div class="scroll"><table><thead><tr>${cols.map(c => `<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>` +
-      rows.map(r => `<tr>${cols.map(c => `<td>${cell(c, r[c])}</td>`).join("")}</tr>`).join("") + `</tbody></table></div>`
-      : `<p class="t">No matches. Try fewer or different keywords.</p>`);
-}
-
-function showTab(name) {
-  ["table", "structure", "results", "raw"].forEach(n => {
-    $("p-" + n).hidden = n !== name;
-    $("tab-" + n).setAttribute("aria-selected", n === name);
-  });
-}
-
-function setData(data, label) {
-  DATA = data; FLAT = flatten(data);
-  $("app").hidden = false; $("q").value = "";
-  const rec = isRecords(data);
-  $("tab-table").hidden = !rec; $("tab-results").hidden = rec;
-  renderStructure(); renderResults(); if (rec) renderTable();
-  showTab(rec ? "table" : "structure");
-  setStatus(`Loaded ${label}`);
+  $("list").innerHTML = shown.map(g => `
+    <article class="card">
+      <h2><span>${highlight(g.name, words)}</span>${g.code ? `<span class="code">${highlight(g.code, words)}</span>` : ""}</h2>
+      ${g.depts.map(d => `
+        <div class="dept">
+          <div class="dname">${esc(d.dept) || "Location"}${d.flag ? `<span class="star" title="${esc(d.flag)}">${esc(d.flag)}</span>` : ""}</div>
+          ${d.w3w ? `<a class="w3w" href="https://what3words.com/${encodeURIComponent(d.w3w.toLowerCase())}" target="_blank" rel="noopener">///${esc(d.w3w)}</a>` : ""}
+          ${d.note ? `<div class="note">${esc(d.note)}</div>` : ""}
+        </div>`).join("")}
+    </article>`).join("");
 }
 
 async function load() {
-  const url = $("url").value.trim();
-  if (!url) return setStatus("Paste a GitHub link to a .json file first.", true);
-  setStatus("Loading…");
-  try { setData(await fetchJson(url), url.split("/").pop()); }
-  catch (e) { setStatus(e.message || "Could not load that file.", true); }
+  $("count").textContent = "Loading…";
+  try {
+    // cache-busting query keeps the data fresh after you update the file
+    const res = await fetch(`${DATA_URL}?t=${Date.now()}`, { cache: "no-store" });
+    if (!res.ok) throw new Error(`Could not load the data (error ${res.status}).`);
+    const rows = await res.json();
+    if (!Array.isArray(rows)) throw new Error("The data file is not in the expected format.");
+    GROUPS = groupByHospital(rows);
+    render();
+  } catch (e) {
+    $("count").textContent = "";
+    $("list").innerHTML = `<div class="msg error">${esc(e.message || "Could not load the data.")} Check your connection and tap Refresh.</div>`;
+  }
 }
 
-$("load").onclick = load;
-$("url").addEventListener("keydown", e => { if (e.key === "Enter") load(); });
-$("sample").onclick = () => setData({
-  company: "Acme Ltd", active: true,
-  offices: [{ city: "London", staff: 42 }, { city: "Singapore", staff: 18 }],
-  products: [{ id: 1, name: "Widget", tags: ["tools", "hardware"] }, { id: 2, name: "Gadget", tags: ["electronics"] }]
-}, "sample data");
-let timer;
-$("q").addEventListener("input", () => {
-  clearTimeout(timer);
-  timer = setTimeout(() => {
-    if (isRecords(DATA)) { renderTable(); showTab("table"); }
-    else { renderResults(); showTab($("q").value.trim() ? "results" : "structure"); }
-  }, 150);
-});
-$("clear").onclick = () => {
-  $("q").value = "";
-  if (isRecords(DATA)) { renderTable(); showTab("table"); } else { renderResults(); showTab("structure"); }
-};
-["table", "structure", "results", "raw"].forEach(n => $("tab-" + n).onclick = () => showTab(n));
+$("q").addEventListener("input", render);
+$("refresh").onclick = load;
 load();
 </script>
 </body>
